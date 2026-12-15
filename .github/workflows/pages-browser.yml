@@ -1,0 +1,21 @@
+name: Check live CampusVision
+on:
+  push:
+    branches: [verify-campusvision-pages]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --ignore-scripts --no-save playwright@1.66.0
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: CHROME=$(which google-chrome) bash pages-test.sh

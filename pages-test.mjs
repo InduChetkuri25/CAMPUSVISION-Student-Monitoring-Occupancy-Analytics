@@ -1,0 +1,91 @@
+import { chromium, devices } from "playwright";
+import { resolve } from "node:path";
+import { readFile } from "node:fs/promises";
+import assert from "node:assert/strict";
+const url =
+  process.env.PAGES_URL ||
+  "https://induchetkuri25.github.io/CAMPUSVISION-Student-Monitoring-Occupancy-Analytics/app/";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME || "/usr/bin/chromium",
+  args: [
+    "--use-fake-device-for-media-stream",
+    "--use-file-for-fake-video-capture=" + resolve(".test.y4m"),
+  ],
+});
+try {
+  for (const [name, options] of [
+    ["Laptop", { viewport: { width: 1366, height: 768 } }],
+    ["Pixel 7 emulation", devices["Pixel 7"]],
+  ]) {
+    const page = await browser.newPage({ ...options, permissions: ["camera"] });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("response", (r) => {
+      if (!r.ok() && r.status() !== 304)
+        console.log(r.status(), r.url().slice(0, 160));
+    });
+    try {
+      const response = await page.goto(url, { waitUntil: "load" });
+      assert.equal(response.status(), 200);
+      assert.match(await page.title(), /CampusVision/);
+      assert(
+        await page.evaluate(
+          () =>
+            window.isSecureContext &&
+            document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      await page.click("#camera");
+      assert(await page.isDisabled("#start"));
+      await page.check("#consent");
+      await page.click("#start");
+      await page.waitForFunction(
+        () => document.querySelector("#now").textContent === "1",
+        null,
+        { timeout: 60000 },
+      );
+      assert(
+        await page.evaluate(
+          () =>
+            document.querySelector("video").srcObject.getVideoTracks()[0]
+              .readyState === "live",
+        ),
+      );
+      await page.click("#pause");
+      await page.waitForFunction(() => document.querySelector("video").paused);
+      await page.click("#pause");
+      await page.waitForFunction(() => !document.querySelector("video").paused);
+      await page.click("#stop");
+      assert(
+        await page.evaluate(() => !document.querySelector("video").srcObject),
+      );
+      console.log(name, "camera: detected 1, paused, resumed and stopped");
+      for (const ext of ["mp4", "webm"]) {
+        await page.setInputFiles("#file", ".test." + ext);
+        await page.click("#start");
+        await page.waitForFunction(
+          () => document.querySelector("#status").textContent === "Complete",
+          null,
+          { timeout: 60000 },
+        );
+        assert.equal(await page.innerText("#peak"), "1");
+        const download = page.waitForEvent("download");
+        await page.click("#csv");
+        const csv = await readFile(await (await download).path(), "utf8");
+        const rows = csv.trim().split("\n").slice(1);
+        assert(rows.length >= 4 && rows.every((x) => x.endsWith(",1")));
+        console.log(name, ext, rows.length, "samples, all 1, CSV passed");
+      }
+      assert.deepEqual(errors, []);
+    } finally {
+      console.log(
+        name,
+        await page.locator("#status").allTextContents(),
+        errors,
+      );
+      await page.close();
+    }
+  }
+} finally {
+  await browser.close();
+}
