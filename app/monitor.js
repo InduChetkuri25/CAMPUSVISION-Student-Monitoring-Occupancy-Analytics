@@ -284,8 +284,29 @@ $("#start").onclick = async () => {
       }
       v.srcObject = stream;
       stream.getVideoTracks()[0].onended = () => finish("Camera offline");
-    } else v.currentTime = 0;
+    } else if (v.currentTime > 0) {
+      v.currentTime = 0;
+    }
+    // play() can resolve before Chrome has painted a decoded frame.
+    // Register first so a short clip cannot lose its first frame.
+    const firstFrame = new Promise((resolve) => {
+      if (v.requestVideoFrameCallback) {
+        v.requestVideoFrameCallback(resolve);
+      } else {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      }
+    });
     await v.play();
+    if (token !== id) return;
+    await Promise.race([
+      firstFrame,
+      wait(4000).then(() => {
+        if (v.readyState < 2 || !v.videoWidth)
+          throw Error(
+            "No video frame available. Check the source and try again.",
+          );
+      }),
+    ]);
     if (token !== id) return;
     $("#hint").hidden = true;
     msg("Loading on-device model…");
