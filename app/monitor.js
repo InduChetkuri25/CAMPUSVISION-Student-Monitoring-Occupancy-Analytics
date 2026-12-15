@@ -1,5 +1,5 @@
 
-import * as ort from "./ort.mjs";
+let ort;
 
 
 async function unpack(id){
@@ -124,9 +124,14 @@ export function crossings(previous, current, lines) {
   return changes;
 }
 
-ort.env.wasm.numThreads = 1;
+
 let session;
 export async function detect(video, threshold) {
+
+  if(!ort){
+    ort=await import('./ort.mjs');
+    ort.env.wasm.numThreads=1;
+  }
   if (!session)
     session = await ort.InferenceSession.create(await loadModel(), {
       executionProviders: ["wasm"],
@@ -158,7 +163,8 @@ const $ = (s) => document.querySelector(s),
   c = $("canvas"),
   ctx = c.getContext("2d"),
   msg = (t) => ($("#status").textContent = t);
-let fileUrl,
+let opening = false,
+  fileUrl,
   live = false,
   running = false,
   paused = false,
@@ -168,18 +174,27 @@ let fileUrl,
   boxes = [];
 function ready() {
   $("#start").disabled =
-    running || !$("#consent").checked || (!live && !fileUrl);
+    running ||
+    !$("#consent").checked ||
+    (live ? !v.srcObject || opening : !fileUrl);
   $("#pause").disabled = !running;
   $("#pause").textContent = paused ? "Resume" : "Pause";
-  $("#stop").disabled = !running;
+  $("#stop").disabled = !running && !opening && !v.srcObject;
+  $("#camera").disabled = opening || !!v.srcObject;
+  $("#camera").textContent = opening
+    ? "Requesting access…"
+    : v.srcObject
+      ? "Camera on"
+      : "Open camera";
+  $("#lens").disabled = opening || running;
   $("#csv").disabled = !rows.length;
 }
 function finish(message) {
   token++;
-  running = paused = false;
+  opening = running = paused = false;
   v.pause();
   v.srcObject?.getTracks().forEach((t) => t.stop());
-  v.srcObject = null;
+  if (v.srcObject) v.srcObject = null;
   if (live) {
     ctx.clearRect(0, 0, c.width, c.height);
     $("#hint").hidden = false;
@@ -188,6 +203,7 @@ function finish(message) {
   ready();
 }
 function source(useCamera) {
+  $("#help").hidden = true;
   finish("Ready");
   if (fileUrl) URL.revokeObjectURL(fileUrl);
   fileUrl = null;
@@ -213,7 +229,132 @@ function source(useCamera) {
 $("#file").onchange = () => {
   if ($("#file").files.length) source(false);
 };
-$("#camera").onclick = () => source(true);
+function cameraError(e) {
+  const messages = {
+    NotAllowedError:
+      "Camera blocked. Allow camera access in your browser and device settings.",
+    SecurityError:
+      "Camera blocked by browser security settings. Open this page directly in Chrome.",
+    NotFoundError:
+      "No camera found. Connect a camera or select another source.",
+    OverconstrainedError:
+      "The selected camera is unavailable. Try Default camera.",
+    NotReadableError:
+      "Cannot open the camera. Close other camera apps or calls, then retry.",
+    AbortError: "Camera startup was interrupted. Try opening it again.",
+  };
+  return messages[e.name] || e.message || "Could not open camera.";
+}
+async function openCamera() {
+  if (opening || running) return;
+  source(true);
+  opening = true;
+  ready();
+  const id = token;
+  msg("Waiting for camera access. Choose Allow if asked.");
+  const timeout = setTimeout(() => {
+    if (token === id && opening) {
+      msg(
+        "Still waiting for camera permission. Check the browser address bar or open this page directly in Chrome.",
+      );
+      $("#help").hidden = false;
+    }
+  }, 6500);
+  try {
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
+      throw Error(
+        "Camera unavailable in this browser. Open the HTTPS link directly in Chrome.",
+      );
+    if (
+      document.permissionsPolicy?.allowsFeature("camera") === false ||
+      document.featurePolicy?.allowsFeature("camera") === false
+    )
+      throw Error(
+        "This page is blocked from using the camera. Open it directly in Chrome.",
+      );
+    const selected = $("#lens").value;
+    const video =
+      selected === "auto"
+        ? true
+        : selected.startsWith("id:")
+          ? { deviceId: { exact: selected.slice(3) } }
+          : { facingMode: { ideal: selected } };
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video,
+      audio: false,
+    });
+    if (token !== id) {
+      stream.getTracks().forEach((t) => t.stop());
+      return;
+    }
+    const track = stream.getVideoTracks()[0];
+    v.srcObject = stream;
+    track.onended = () => {
+      if (v.srcObject === stream) {
+        finish("Camera disconnected. Reconnect and open it again.");
+        $("#help").hidden = false;
+      }
+    };
+    msg("Camera connected. Starting preview…");
+    await Promise.race([
+      v.play(),
+      wait(10000).then(() => {
+        throw Error("No camera video. Close other camera apps and retry.");
+      }),
+    ]);
+    if (token !== id) return;
+    opening = false;
+    $("#hint").hidden = true;
+    $("#help").hidden = true;
+    ready();
+    msg(
+      "Preview on · " +
+        (track.label || "Camera") +
+        " · Confirm permission and tap Start analysis to count people.",
+    );
+    const devices = await navigator.mediaDevices
+      .enumerateDevices()
+      .catch(() => []);
+    if (v.srcObject !== stream) return;
+    const lens = $("#lens");
+    lens.querySelectorAll("option[data-device]").forEach((o) => o.remove());
+    for (const device of devices.filter(
+      (d) => d.kind === "videoinput" && d.deviceId,
+    )) {
+      const option = new Option(
+        device.label || "Camera " + (lens.length - 2),
+        "id:" + device.deviceId,
+      );
+      option.dataset.device = "true";
+      lens.add(option);
+    }
+    if ([...lens.options].some((o) => o.value === selected))
+      lens.value = selected;
+  } catch (e) {
+    if (token === id) {
+      finish(cameraError(e));
+      $("#help").hidden = false;
+    }
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+$("#camera").onclick = openCamera;
+$("#lens").onchange = () => {
+  if (v.srcObject && !running) openCamera();
+};
+$("#copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(location.href);
+    $("#copy").textContent = "Link copied";
+  } catch {
+    window.prompt("Copy this address", location.href);
+  }
+};
+window.addEventListener("pagehide", () => {
+  if (live) finish("Camera stopped");
+});
+ready();
 $("#consent").onchange = () => (running ? finish("Stopped") : ready());
 $("#threshold").oninput = (e) =>
   ($("output").textContent = e.target.value + "%");
@@ -271,22 +412,9 @@ $("#start").onclick = async () => {
   let peak = 0,
     total = 0;
   try {
-    if (live) {
-      if (!navigator.mediaDevices?.getUserMedia)
-        throw Error("Camera unavailable here. Choose a video instead.");
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-        audio: false,
-      });
-      if (id !== token) {
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      v.srcObject = stream;
-      stream.getVideoTracks()[0].onended = () => finish("Camera offline");
-    } else if (v.currentTime > 0) {
-      v.currentTime = 0;
-    }
+    if (live && !v.srcObject) throw Error("Open the camera first.");
+    if (!live && v.currentTime > 0) v.currentTime = 0;
+    msg("Waiting for video…");
     // play() can resolve before Chrome has painted a decoded frame.
     // Register first so a short clip cannot lose its first frame.
     const firstFrame = new Promise((resolve) => {
@@ -310,6 +438,7 @@ $("#start").onclick = async () => {
     if (token !== id) return;
     $("#hint").hidden = true;
     msg("Loading on-device model…");
+    let lastSample = 0;
     while (token === id) {
       if (paused) {
         await wait(120);
@@ -317,6 +446,7 @@ $("#start").onclick = async () => {
       }
       if (v.paused) await v.play();
       if (!live) v.pause();
+      const began = performance.now();
       const time = v.currentTime;
       const result = await detect(v, +$("#threshold").value / 100);
       if (token !== id) return;
@@ -335,10 +465,16 @@ $("#start").onclick = async () => {
       $("#csv").disabled = false;
       if (!live) $("progress").value = time / v.duration;
       if (!paused) {
-        msg("Analyzing · " + rows.length + " samples");
+        const timestamp = performance.now();
+        const rate =
+          live && lastSample
+            ? " · " + (1000 / (timestamp - lastSample)).toFixed(1) + " counts/s"
+            : "";
+        lastSample = timestamp;
+        msg("Analyzing · " + rows.length + " samples" + rate);
         await v.play();
       }
-      await wait(400);
+      await wait(live ? Math.max(16, 125 - (performance.now() - began)) : 400);
     }
   } catch (e) {
     if (token === id) finish(e.message);
