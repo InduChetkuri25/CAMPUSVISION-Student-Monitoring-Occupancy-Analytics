@@ -19,10 +19,14 @@ try {
   ]) {
     const page = await browser.newPage({ ...options, permissions: ["camera"] });
     const errors = [];
+    const report=(...args)=>console.log("::notice::"+args.join(" ").slice(0,350).replace(/[\r\n]/g," "))
+    page.on("console",m=>{if(m.type()==="error")report(m.text())})
+    page.on("requestfailed",r=>report(r.url().slice(0,120),r.failure()?.errorText))
+    page.setDefaultTimeout(15000)
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("response", (r) => {
       if (!r.ok() && r.status() !== 304)
-        console.log(r.status(), r.url().slice(0, 160));
+        report(r.status(), r.url().slice(0, 160));
     });
     try {
       const response = await page.goto(url, { waitUntil: "load" });
@@ -42,7 +46,7 @@ try {
       await page.waitForFunction(
         () => document.querySelector("#now").textContent === "1",
         null,
-        { timeout: 60000 },
+        { timeout: 25000 },
       );
       assert(
         await page.evaluate(
@@ -59,14 +63,14 @@ try {
       assert(
         await page.evaluate(() => !document.querySelector("video").srcObject),
       );
-      console.log(name, "camera: detected 1, paused, resumed and stopped");
+      report(name, "camera: detected 1, paused, resumed and stopped");
       for (const ext of ["mp4", "webm"]) {
         await page.setInputFiles("#file", ".test." + ext);
         await page.click("#start");
         await page.waitForFunction(
           () => document.querySelector("#status").textContent === "Complete",
           null,
-          { timeout: 60000 },
+          { timeout: 25000 },
         );
         assert.equal(await page.innerText("#peak"), "1");
         const download = page.waitForEvent("download");
@@ -74,9 +78,12 @@ try {
         const csv = await readFile(await (await download).path(), "utf8");
         const rows = csv.trim().split("\n").slice(1);
         assert(rows.length >= 4 && rows.every((x) => x.endsWith(",1")));
-        console.log(name, ext, rows.length, "samples, all 1, CSV passed");
+        report(name, ext, rows.length, "samples, all 1, CSV passed");
       }
       assert.deepEqual(errors, []);
+    } catch(e) {
+      report(name,e.stack.slice(0,220),await page.locator('#status').allTextContents(),errors)
+      throw e
     } finally {
       console.log(
         name,
