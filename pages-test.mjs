@@ -77,7 +77,8 @@ try {
         await page.click("#csv");
         const csv = await readFile(await (await download).path(), "utf8");
         const rows = csv.trim().split("\n").slice(1);
-        assert(rows.length >= 4 && rows.every((x) => x.endsWith(",1")));
+        report(name,ext,"CSV",JSON.stringify(rows))
+        if (!(rows.length >= 4 && rows.every((x) => x.endsWith(",1")))) {process.exitCode=1; continue;}
         report(name, ext, rows.length, "samples, all 1, CSV passed");
       }
       assert.deepEqual(errors, []);
