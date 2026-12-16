@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CampusVision • On-device monitor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf3f6;color:#14263d;font:16px system-ui}header{background:#102036;color:white;padding:22px 6%;display:flex;align-items:center;justify-content:space-between}strong{font-size:21px;letter-spacing:-1px}small{font-size:12px;letter-spacing:1px;font-weight:bold;color:#097664}header small{color:#70e9ce}main{max-width:970px;margin:auto;padding:26px 5%}h1{letter-spacing:-1.3px;margin:5px 0}p,details{color:#53647a;font-size:14px;line-height:1.55}article,section{padding:18px;background:white;border:1px solid #d9e3ec;border-radius:15px;margin:15px 0}button,.file{display:inline-block;background:#007869;color:white;border:none;border-radius:9px;padding:12px 17px;cursor:pointer;font:bold 14px system-ui}button:disabled{opacity:.45}.secondary{background:#dff3ef;color:#126458}#stage{background:#11243a;border-radius:12px;display:grid;place-items:center;overflow:hidden;color:#a7c7d6;margin:12px 0}video,canvas,#hint{grid-area:1/1;width:100%;max-height:60vh;object-fit:contain;text-align:center}#hint{padding:50px 8px}canvas{pointer-events:none}section{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;font-size:13px;color:#586b83}b{display:block;font-size:25px;color:#10253d}nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}input{accent-color:#007869}label{font-size:14px}progress{width:100%;accent-color:#007869}pre{white-space:pre-wrap;overflow-wrap:anywhere}#status{color:#087663;font-weight:600}footer{font-size:12px;color:#627389}
+
+select{padding:10px;border:1px solid #b9c9ce;border-radius:8px;background:white;color:#14263d;max-width:100%;font-size:16px}
+#status{overflow-wrap:anywhere;margin:12px 0;font-size:15px}
+#help{padding:12px;background:#fff6df;border-radius:10px;color:#624006}
+#help p{color:inherit}
+#stage{position:relative}
+#stage video,#stage canvas{min-width:0}
+#stage canvas{position:absolute;inset:0;height:100%}
+#hint{min-height:140px}
+#stage video:not([src]){min-height:120px}
+#consent{width:18px;height:18px;vertical-align:middle}
+#controls{margin:14px 0}
+</style>
+<header><strong>◈ CampusVision</strong><small>LOCAL EDITION</small></header>
+<main><small>OCCUPANCY ANALYTICS</small><h1>Person counter</h1><p>Analyze authorized video on this device. No recording or uploads. Export counts before closing the page or starting again.</p>
+<article>
+<nav><button id="camera">Open camera</button><select aria-label="Camera selection" id="lens"><option value="auto">Default camera</option><option value="user">Front camera</option><option value="environment">Rear camera</option></select><label class="file secondary">Choose video<input hidden type="file" accept="video/*" id="file"></label></nav>
+<p id="status" role="status">Open the camera for a local preview, or choose a video.</p>
+<div id="help" hidden><strong>Camera help</strong>
+<p>Open this page directly in Chrome. In the address bar, select site controls → Permissions → Camera → Allow, then reload. If the permission is already granted, the preview opens without a prompt.</p>
+<p>Android: Settings → Apps → Chrome → Permissions → Camera. Also check Camera access in Quick Settings. Laptop: allow browser camera access in system privacy settings and check the camera shutter.</p>
+<button id="copy" class="secondary">Copy page link</button></div>
+<div id="stage"><video muted playsinline></video><canvas></canvas><div id="hint">Select an MP4, WebM or your camera</div></div>
+<progress value="0" max="1"></progress>
+<label><input type="checkbox" id="consent"> I have permission to analyze this source.</label><p></p>
+<nav id="controls"><button id="start" disabled>Start analysis</button><button id="pause" class="secondary" disabled>Pause</button><button id="stop" class="secondary" disabled>Stop</button><label><input type="checkbox" id="heat"> Heatmap</label></nav>
+</article>
+<section><div>People<b id="now">—</b></div><div>Peak<b id="peak">—</b></div><div>Average<b id="mean">—</b></div></section>
+<nav><button id="csv" disabled>Download CSV</button><label>Confidence <input id="threshold" type="range" min="10" max="95" value="40"><output>40%</output></label></nav>
+<p>YOLOX Tiny · Estimates may miss people or count images of people. No identity tracking.</p>
+<footer>CHETKURI INDU · CAMPUSVISION 2.0</footer><details><summary>Model and runtime licenses</summary><pre>LICENSES</pre></details></main>

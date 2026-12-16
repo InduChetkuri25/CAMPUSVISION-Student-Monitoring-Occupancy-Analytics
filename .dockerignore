@@ -1,0 +1,11 @@
+*
+!package*.json
+!*.js
+!*.jsx
+!*.css
+!index.html
+!public/
+public/*.onnx*
+!backend.py
+!requirements.txt
+!setup.sh

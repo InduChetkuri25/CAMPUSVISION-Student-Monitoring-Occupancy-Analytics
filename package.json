@@ -1,0 +1,39 @@
+{
+  "name": "campusvision-student-monitoring-occupancy-analytics",
+  "version": "2.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test analytics.test.js",
+    "build": "vite build",
+    "start": "node server.js",
+    "browser": "node browser.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/InduChetkuri25/CAMPUSVISION-Student-Monitoring-Occupancy-Analytics.git"
+  },
+  "keywords": [],
+  "author": "CHETKURI INDU",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/InduChetkuri25/CAMPUSVISION-Student-Monitoring-Occupancy-Analytics/issues"
+  },
+  "homepage": "https://github.com/InduChetkuri25/CAMPUSVISION-Student-Monitoring-Occupancy-Analytics#readme",
+  "dependencies": {
+    "express": "^5.3.0",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.3.1",
+    "lucide-react": "^1.92.0",
+    "onnxruntime-web": "^1.31.1",
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.3"
+  }
+}

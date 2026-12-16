@@ -1,0 +1,11 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports: ["127.0.0.1:3000:3000"]
+    volumes: ["campus:/data"]
+    environment:
+      LOCAL_HTTP: ${LOCAL_HTTP:-0}
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////data/campus.db}
+volumes:
+  campus:

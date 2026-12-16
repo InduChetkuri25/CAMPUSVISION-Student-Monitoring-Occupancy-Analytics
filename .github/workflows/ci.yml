@@ -1,0 +1,29 @@
+name: CampusVision verification
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: bash setup.sh
+      - run: npm test && .venv/bin/pytest -q
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: bash fixture.sh && .venv/bin/python evaluate.py . astronaut.json
+      - run: |
+          DATABASE_URL=sqlite:///.test.db node server.js &
+          trap 'kill $!' EXIT
+          curl --retry 10 --retry-connrefused -fsS http://localhost:3000/manifest.webmanifest
+          for attempt in {1..30}; do
+            if curl -s http://localhost:3000/api/state | grep -q 'Sign in'; then break; fi
+            sleep 1
+          done
+          curl -s http://localhost:3000/api/state | grep -q 'Sign in'
+          CHROME=$(which google-chrome) npm run browser
